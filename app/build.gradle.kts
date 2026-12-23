@@ -10,7 +10,8 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(26) } }
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
-    options.compilerArgs.add("-Xlint:deprecation") // убрать, если раздражают warnings
+    options.compilerArgs.add("-Xlint:deprecation") // JEP 512 support
+    options.compilerArgs.add("--enable-preview")   // JEP 512 support
 }
 
 // убираем надоедливые warnings от JVM
@@ -21,7 +22,7 @@ tasks.withType<JavaExec>().configureEach {
     )
 } //Fil
 
-sourceSets.main { java.setSrcDirs(listOf("examples", "shared", "programs")) }
+sourceSets.main { java.setSrcDirs(listOf("examples", "shared", "programs", "programs/pr96")) }
 
 repositories { mavenCentral() }
 
@@ -49,6 +50,21 @@ listOf("examples" to "examples", "programs" to "programs").forEach { (dir, group
             classpath = sourceSets["main"].runtimeClasspath
             standardInput = System.`in`   // консольные примеры интерактивны
         }
+    }
+}
+
+// Pr96 — рефакторинг: файлы в поддиректориях
+listOf(
+    "Pr961McpServer" to "MCP-сервер инструментов школы",
+    "Pr962HttpAgent" to "HTTP-агент с инструментами MCP",
+    "Pr963McpReader" to "CLI-клиент к MCP-серверу"
+).forEach { (cls, desc) ->
+    tasks.register<JavaExec>(cls.take(5).lowercase()) {
+        group = "pr96"
+        description = desc
+        mainClass = cls
+        classpath = sourceSets["main"].runtimeClasspath
+        standardInput = System.`in`
     }
 }
 
