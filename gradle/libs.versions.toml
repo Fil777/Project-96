@@ -1,0 +1,28 @@
+[versions]
+langchain4j = "1.19.0"
+langchain4j-qdrant = "1.19.0-beta29"
+langchain4j-mcp = "1.19.0-beta29"
+mcp-sdk = "2.0.1"
+opentelemetry = "1.65.0"
+slf4j = "2.0.18"
+jackson = "2.22.2"
+
+[libraries]
+langchain4j = { module = "dev.langchain4j:langchain4j", version.ref = "langchain4j" }
+langchain4j-ollama = { module = "dev.langchain4j:langchain4j-ollama", version.ref = "langchain4j" }
+langchain4j-open-ai = { module = "dev.langchain4j:langchain4j-open-ai", version.ref = "langchain4j" }
+# Векторное хранилище для урока 031. У модулей-хранилищ LangChain4j отдельная
+# нумерация с суффиксом beta — это норма для них, а не сырость.
+langchain4j-qdrant = { module = "dev.langchain4j:langchain4j-qdrant", version.ref = "langchain4j-qdrant" }
+# Разбор и сборка JSON: веб-сервисы курса и разбор потокового ответа по схеме.
+# Подключаем явно, хотя LangChain4j тянет Jackson и сам: полагаться на транзитивную
+# зависимость — значит однажды остаться без неё после чужого обновления.
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+# MCP: клиент из LangChain4j и официальный SDK для своего сервера.
+langchain4j-mcp = { module = "dev.langchain4j:langchain4j-mcp", version.ref = "langchain4j-mcp" }
+mcp-core = { module = "io.modelcontextprotocol.sdk:mcp", version.ref = "mcp-sdk" }
+# Сквозные трейсы для урока 045: SDK и отправка по OTLP через HTTP.
+opentelemetry-sdk = { module = "io.opentelemetry:opentelemetry-sdk", version.ref = "opentelemetry" }
+opentelemetry-exporter-otlp = { module = "io.opentelemetry:opentelemetry-exporter-otlp", version.ref = "opentelemetry" }
+# Заглушка логгера: LangChain4j пишет через SLF4J, без провайдера тот сыплет предупреждениями
+slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }

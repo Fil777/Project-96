@@ -1,0 +1,29 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Maven
+target/
+
+# Gradle
+.gradle/
+build/
+out/
+
+# Логи и временные файлы
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Локальные конфиги с секретами
+.env
+application-local.properties
+
+# Sandboxes & Examples
+sandbox*
+example*

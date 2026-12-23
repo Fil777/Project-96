@@ -1,0 +1,15 @@
+# Приёмник трейсов для урока 044. Поднять:
+#   docker compose -f infra/jaeger-compose.yml up -d
+# Смотреть:  http://localhost:16686
+# Погасить:  docker compose -f infra/jaeger-compose.yml down
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: course-jaeger
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      # 16686 — веб-интерфейс, где видно трейсы
+      - "16686:16686"
+      # 4318 — приём по OTLP через HTTP, именно его использует пример
+      - "4318:4318"

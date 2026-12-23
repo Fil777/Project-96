@@ -1,0 +1,18 @@
+# сначала перейди в нужную папку
+cd ~/Temp/exam-tasks
+# инициализация репозитория
+git init
+git remote add origin git@github.com:Fil777/exam-tasks.git
+git pull origin main --rebase
+git branch -m main
+git config --global user.name "Fil777"
+git config --global user.email "a.fil777@gmail.com"
+git add .
+git commit -m "First commit"
+push -u origin main
+
+# ежедневные команды
+git status
+git add .
+git commit -m "Task correction: Pr001Task_4_5"
+git push 

@@ -1,0 +1,11 @@
+# Векторная база для урока 031. Поднять:  docker compose -f infra/qdrant-compose.yml up -d
+# Погасить:                                docker compose -f infra/qdrant-compose.yml down
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: course-qdrant
+    ports:
+      # 6333 — REST и веб-дашборд: http://localhost:6333/dashboard
+      - "6333:6333"
+      # 6334 — gRPC, его и использует коннектор LangChain4j
+      - "6334:6334"
