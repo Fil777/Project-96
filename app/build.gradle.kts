@@ -22,7 +22,7 @@ tasks.withType<JavaExec>().configureEach {
     )
 } //Fil
 
-sourceSets.main { java.setSrcDirs(listOf("examples", "shared", "programs", "programs/pr96")) }
+sourceSets.main { java.setSrcDirs(listOf("programs")) }
 
 repositories { mavenCentral() }
 
@@ -40,7 +40,7 @@ dependencies {
 }
 
 // Fil
-listOf("examples" to "examples", "programs" to "programs").forEach { (dir, groupName) ->
+listOf("programs" to "programs").forEach { (dir, groupName) ->
     file(dir).listFiles()?.filter { it.name.endsWith(".java") }?.sorted()?.forEach { f ->
         val cls = f.name.removeSuffix(".java")
         tasks.register<JavaExec>(cls.take(5).lowercase()) {
@@ -54,12 +54,18 @@ listOf("examples" to "examples", "programs" to "programs").forEach { (dir, group
 }
 
 // Pr96 — рефакторинг: файлы в поддиректориях
-listOf(
-    "Pr961McpServer" to "MCP-сервер инструментов школы",
-    "Pr962HttpAgent" to "HTTP-агент с инструментами MCP",
-    "Pr963McpReader" to "CLI-клиент к MCP-серверу"
-).forEach { (cls, desc) ->
-    tasks.register<JavaExec>(cls.take(5).lowercase()) {
+mapOf(
+    "Pr961McpServer" to "server.McpServer",
+    "Pr962HttpAgent" to "agent.HttpAgent",
+    "Pr963McpReader" to "client.McpReader"
+).forEach { (taskName, cls) ->
+    val desc = when (taskName) {
+        "Pr961McpServer" -> "MCP-сервер инструментов школы"
+        "Pr962HttpAgent" -> "HTTP-агент с инструментами MCP"
+        "Pr963McpReader" -> "CLI-клиент к MCP-серверу"
+        else -> ""
+    }
+    tasks.register<JavaExec>(taskName.take(5).lowercase()) {
         group = "pr96"
         description = desc
         mainClass = cls
