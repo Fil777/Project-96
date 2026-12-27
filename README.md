@@ -49,6 +49,7 @@ project-96/
 │	│	├── client/                    ← Pr963: CLI-клиент (был 1 файл → 1 файл)
 │	│	│	└── Pr963McpReader.java    ← Интерактивный терминальный клиент
 │	│   └── data/
+│	│       ├── pr961-server-areas.json ← Описание структуры данных MCP-сервера
 │	│       ├── pr961-server-data.json ← Данные для MCP-сервера
 │	│       ├── pr962-facts-<student Id>.json ← Факты о студенте
 │	│       └── pr962-dialog-<student Id>.json ← Диалоги со студентом
