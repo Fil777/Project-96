@@ -139,9 +139,11 @@ public class ToolRegistry {
 
         StringBuilder result = new StringBuilder();
         if ("ALL".equals(area)) {
+            Map<String, String> accessMap = toolConfig.areaAccess();
             for (String section : dataStore.getAreas()) {
                 if (!result.isEmpty()) result.append("\n");
-                result.append("=== ").append(section).append(" ===\n");
+                String access = accessMap.getOrDefault(section, "конфиденциальный");
+                result.append("=== ").append(section).append(" (").append(access).append(") ===\n");
                 SchoolDataStore.appendSection(result, dataStore.getDataMap(section));
             }
         } else {

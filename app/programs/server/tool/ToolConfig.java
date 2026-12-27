@@ -84,6 +84,15 @@ public class ToolConfig {
         return Map.copyOf(labels);
     }
 
+    /// Возвращает уровни доступа областей: область -> access.
+    public Map<String, String> areaAccess() {
+        Map<String, String> access = new LinkedHashMap<>();
+        for (ToolEntry entry : tools) {
+            access.put(entry.area(), entry.access());
+        }
+        return Map.copyOf(access);
+    }
+
     /// Возвращает запись инструмента по имени.
     public ToolEntry getTool(String name) {
         return tools.stream()

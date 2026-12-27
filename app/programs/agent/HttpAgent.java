@@ -5,8 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.data.document.Metadata;
-import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.mcp.McpToolProvider;
 import dev.langchain4j.mcp.client.DefaultMcpClient;
 import dev.langchain4j.mcp.client.McpClient;
@@ -81,6 +79,7 @@ public class HttpAgent {
 
         agent.control.AccessControl accessControl = new agent.control.AccessControl(publicTools, confidentialTools, closedTools);
         agent.control.ApprovalGate approvalGate = new agent.control.ApprovalGate();
+        agent.control.ModelGuard modelGuard = new agent.control.ModelGuard();
         Map<String, List<String>> factsByStudent = new ConcurrentHashMap<>();
         Set<String> activeIds = ConcurrentHashMap.newKeySet();
 
@@ -96,7 +95,15 @@ public class HttpAgent {
                 .baseUrl(CONFIG.baseUrl()).modelName(CONFIG.model())
                 .timeout(CONFIG.modelTimeout()).numCtx(CONFIG.contextBuffer()).build();
 
-        WebDesk desk = buildAgent(model, factsByStudent, accessControl, approvalGate, null, extractorService, mcp);
+        WebDesk desk = buildAgent(
+                modelGuard.guardInOut(CONFIG, model),
+                factsByStudent,
+                accessControl,
+                approvalGate,
+                null,
+                extractorService,
+                mcp
+        );
 
         var server = HttpServer.create(new InetSocketAddress(CONFIG.agentPort()), 0);
         server.createContext("/api/chat", ex -> handleChat(ex, desk, extractorService, factsByStudent, activeIds, mcp));
