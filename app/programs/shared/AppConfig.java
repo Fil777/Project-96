@@ -22,6 +22,9 @@ public record AppConfig(
     double ragMinScore,
     String secretKey
 ) {
+    private static final String SECRET_KEY = new Crypt(16).intToString(
+            new int[] {515, 509, 411, 514, 512, 115, 114, 113, 112});
+
     public static final AppConfig DEFAULT = new AppConfig(
         8385,
         8381,
@@ -40,6 +43,6 @@ public record AppConfig(
         6334,
         2,
         0.7,
-        "qwert1234"
+        SECRET_KEY
     );
 }
