@@ -3,8 +3,8 @@ package agent.control;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 
-/// Обёртка над ToolExecutor: проверяет whitelist/blacklist и требует
-/// подтверждения через ApprovalGate перед выполнением.
+/// Обёртка над ToolExecutor: проверяет уровень доступа и требует
+/// подтверждение через ApprovalGate для конфиденциальных инструментов.
 public class ToolGuard {
 
     private final ToolExecutor delegate;
@@ -25,24 +25,27 @@ public class ToolGuard {
 
     /// Выполняет инструмент с проверкой доступа.
     public String execute(String arguments) {
-        // Чёрный список — администраторские сервисы
-        if (accessControl.isBlacklisted(toolName)) {
-            return "НЕДОПУСТИМЫЙ ИНСТРУМЕНТ: " + toolName + " — только для администратора.";
+        // Закрытый список — запросы не обрабатываются
+        if (accessControl.isClosed(toolName)) {
+            return "ОШИБКА: инструмент '" + toolName + "' недоступен.";
         }
+
         // Запрещено — молча отклоняем
         if (accessControl.isDenied(studentId, toolName)) {
             return "ОТКАЗАНО: ранее в этом ответе человек запретил вызовы "
                     + "этого инструмента. Не повторяйте вызов, ответьте "
                     + "тем, что уже известно, или скажите, что данных нет.";
         }
-        // Белый список — без вопросов
-        if (accessControl.isWhitelisted(toolName)) {
+
+        // Публичный список — без вопросов
+        if (accessControl.isPublic(toolName)) {
             return delegate.execute(
                     ToolExecutionRequest.builder()
                             .name(toolName)
                             .arguments(arguments)
                             .build(), studentId);
         }
+
         // Уже одобрен в этом ответе
         if (accessControl.getApproved(studentId).contains(toolName)) {
             return delegate.execute(
@@ -51,7 +54,8 @@ public class ToolGuard {
                             .arguments(arguments)
                             .build(), studentId);
         }
-        // Первый вызов — открываем заявку
+
+        // Конфиденциальный — открываем заявку
         String id = approvalGate.open(studentId, toolName, arguments);
         agent.StudentIdUtils.print("  [контроль] заявка " + id + ": " + toolName
                 + " " + arguments, null);

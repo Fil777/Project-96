@@ -22,9 +22,13 @@ import dev.langchain4j.service.tool.ToolProviderResult;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
+
+import server.tool.ToolConfig;
 
 /// HTTP-агент с инструментами MCP-сервера (2).
 public class HttpAgent {
@@ -50,24 +54,32 @@ public class HttpAgent {
             return;
         }
 
-        shared.RagEngine[] ragEngineRef = {null};
+        // Загружаем конфигурацию инструментов для AccessControl
+        Set<String> publicTools;
+        Set<String> confidentialTools;
+        Set<String> closedTools;
         try {
-            ragEngineRef[0] = shared.RagEngine.init(CONFIG, engine -> {
-                List<String> base = getBase(mcp);
-                int count = 0;
-                for (String line : base) {
-                    String code = line.split("\\s+", 2)[0];
-                    TextSegment segment = TextSegment.from(line, Metadata.from("code", code));
-                    engine.addEmbedding(segment);
-                    count++;
-                }
-                IO.println("  Проиндексировано: " + count);
-            });
+            Path configPath = findConfigFile();
+            if (configPath != null) {
+                ToolConfig toolConfig = ToolConfig.load(configPath);
+                publicTools = toolConfig.publicTools();
+                confidentialTools = toolConfig.confidentialTools();
+                closedTools = toolConfig.closedTools();
+                IO.println("  Конфигурация доступа: " + publicTools.size() + " публичных, " + confidentialTools.size() + " конфиденциальных, " + closedTools.size() + " закрытых");
+            } else {
+                publicTools = Set.of();
+                confidentialTools = Set.of();
+                closedTools = Set.of();
+                IO.println("  Конфигурация доступа: файлы не найдены, используются значения по умолчанию");
+            }
         } catch (Exception e) {
-            IO.println("  Умный поиск недоступен: " + shared.RagEngine.rootCause(e));
+            IO.println("  Ошибка загрузки конфигурации доступа: " + e.getMessage());
+            publicTools = Set.of();
+            confidentialTools = Set.of();
+            closedTools = Set.of();
         }
 
-        agent.control.AccessControl accessControl = new agent.control.AccessControl();
+        agent.control.AccessControl accessControl = new agent.control.AccessControl(publicTools, confidentialTools, closedTools);
         agent.control.ApprovalGate approvalGate = new agent.control.ApprovalGate();
         Map<String, List<String>> factsByStudent = new ConcurrentHashMap<>();
         Set<String> activeIds = ConcurrentHashMap.newKeySet();
@@ -84,10 +96,10 @@ public class HttpAgent {
                 .baseUrl(CONFIG.baseUrl()).modelName(CONFIG.model())
                 .timeout(CONFIG.modelTimeout()).numCtx(CONFIG.contextBuffer()).build();
 
-        WebDesk desk = buildAgent(model, factsByStudent, accessControl, approvalGate, ragEngineRef[0], extractorService, mcp);
+        WebDesk desk = buildAgent(model, factsByStudent, accessControl, approvalGate, null, extractorService, mcp);
 
         var server = HttpServer.create(new InetSocketAddress(CONFIG.agentPort()), 0);
-        server.createContext("/api/chat", ex -> handleChat(ex, desk, extractorService, factsByStudent, activeIds, ragEngineRef[0], mcp));
+        server.createContext("/api/chat", ex -> handleChat(ex, desk, extractorService, factsByStudent, activeIds, mcp));
         server.createContext("/api/delete/", ex -> handleDeleteInfo(ex, activeIds));
         server.createContext("/api/info/", ex -> handleGetInfo(ex));
         server.createContext("/api/approvals", ex -> handleApprovalsGet(ex, approvalGate));
@@ -96,13 +108,22 @@ public class HttpAgent {
         server.start();
 
         IO.println("\nАктивирована модель OLLAMA " + CONFIG.model());
-        if (ragEngineRef[0] != null) {
-            IO.println("Умный поиск: Qdrant " + CONFIG.qdrantHost() + ":" + CONFIG.qdrantPort());
-        } else {
-            IO.println("Умный поиск: НЕ АКТИВЕН");
-        }
         IO.println("Дежурный слушает http://localhost:" + CONFIG.agentPort() + "/api/chat");
         IO.println("Остановить — Ctrl+C\n");
+    }
+
+    private static Path findConfigFile() throws Exception {
+        String userDir = System.getProperty("user.dir");
+        String[] candidates = {
+            "programs/data/pr961-server-areas.json",
+            "../programs/data/pr961-server-areas.json",
+            "data/pr961-server-areas.json"
+        };
+        for (String c : candidates) {
+            Path p = Path.of(userDir, c);
+            if (Files.exists(p)) return p;
+        }
+        return null;
     }
 
     private List<String> getBase(McpClient mcp) {
@@ -166,7 +187,7 @@ public class HttpAgent {
     private void handleChat(HttpExchange exchange, WebDesk desk,
                             FactExtractor extractorService,
                             Map<String, List<String>> factsByStudent,
-                            Set<String> activeIds, shared.RagEngine ragEngine, McpClient mcp) throws IOException {
+                            Set<String> activeIds, McpClient mcp) throws IOException {
         if (!"POST".equals(exchange.getRequestMethod())) {
             respond(exchange, 405, wrapError("нужен POST"));
             return;
@@ -201,11 +222,6 @@ public class HttpAgent {
             if (!saved.ok()) { activeIds.remove(studentId); respond(exchange, 500, wrapError(saved.error())); return; }
 
             String ragSuggestion = "";
-            if (ragEngine != null) {
-                var hits = ragEngine.search(message);
-                if (!hits.isEmpty()) ragSuggestion = shared.RagEngine.formatRagSuggestion(hits);
-            }
-
             ChatReply answer = new ChatReply(desk.ask(studentId, message + ragSuggestion));
             StudentIdUtils.print("  [ответ ] " + answer.reply(), CONFIG);
             respond(exchange, 200, JSON.writeValueAsString(answer));

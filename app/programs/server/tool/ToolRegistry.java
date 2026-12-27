@@ -5,15 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.Set;
 import server.data.*;
 import shared.*;
 import server.CallLog;
+import server.tool.ToolConfig;
 
 /// Реестр инструментов MCP-сервера.
 public class ToolRegistry {
@@ -24,46 +23,24 @@ public class ToolRegistry {
     private final RagEngine ragEngine;
     private final AppConfig config;
     private final CallLog callLog;
+    private final ToolConfig toolConfig;
 
-    public ToolRegistry(SchoolDataStore dataStore, RagEngine ragEngine, AppConfig config, CallLog callLog) {
+    public ToolRegistry(SchoolDataStore dataStore, RagEngine ragEngine, AppConfig config, CallLog callLog, ToolConfig toolConfig) {
         this.dataStore = dataStore;
         this.ragEngine = ragEngine;
         this.config = config;
         this.callLog = callLog;
-        registerBuiltIn();
+        this.toolConfig = toolConfig;
+        registerFromConfig();
     }
 
-    private void registerBuiltIn() {
-        register("userInfo", "userId", "USERS",
-                "Возвращает номер студенческого билета, имя и специализацию студента"
-                        + " по номеру билета, словам в имени или словам в описании специализации.",
-                "Номер студенческого билета: шесть цифр, например: 123456",
-                "студент с таким номером билета не зарегистрирован");
-        register("moduleInfo", "moduleId", "MODULES",
-                "Возвращает код, название и состояние модуля курса"
-                        + " по его коду, словам в названии или словам в описании курса.",
-                "Код модуля: «M-» и две цифры, например M-02",
-                "модуля с таким кода нет в плане курса");
-        register("webinarInfo", "webinarId", "WEBINARS",
-                "Возвращает код, название и состояние вебинара"
-                        + " по его коду, словам в названии или словам в описании вебинара.",
-                "Код вебинара: «W-» и две цифры, например W-07",
-                "вебинара с таким кода нет в расписании");
-        register("ruleInfo", "ruleId", "RULES",
-                "Возвращает код, название и текст правила"
-                        + " по его коду, словам в названии или словам в описании правила.",
-                "Код правила: «R-» и две цифры, например R-05",
-                "правила с таким кода не существует");
-        register("accidentInfo", "accidentId", "ACCIDENTS",
-                "Возвращает код, название и текст инцидента "
-                        + " по его коду, словам в названии или словам в описании инцидента.",
-                "Код инцидента: «A-» и две цифры, например A-02",
-                "инцидента с таким кода не существует");
-        register("semanticSearch", "query", "ALL",
-                "Возвращает записи, близкие по смыслу к запросу. "
-                        + "Ищет по названию и тексту всех областей.",
-                "Текстовый запрос на русском языке, например: правила безопасности",
-                "по запросу ничего не найдено");
+    private void registerFromConfig() {
+        for (ToolConfig.ToolEntry entry : toolConfig.tools()) {
+            // showBase и showLog обрабатываются отдельно, не регистрируем
+            if ("showBase".equals(entry.service()) || "showLog".equals(entry.service())) continue;
+            register(entry.service(), entry.idName(), entry.area(),
+                    entry.description(), entry.idDescription(), entry.missing());
+        }
     }
 
     private void register(String name, String field, String area,
@@ -75,7 +52,12 @@ public class ToolRegistry {
         ObjectNode result = JSON.createObjectNode();
         var tools = result.putArray("tools");
 
+        // Не показываем закрытые инструменты
+        Set<String> closed = toolConfig.closedTools();
+
         for (ToolSpec spec : byName.values()) {
+            if (closed.contains(spec.name())) continue;
+
             ObjectNode tool = tools.addObject();
             tool.put("name", spec.name());
             tool.put("description", spec.description());
@@ -86,42 +68,6 @@ public class ToolRegistry {
             fieldNode.put("description", spec.fieldDescription());
             schema.putArray("required").add(spec.field());
         }
-
-        // showBase
-        ObjectNode bTool = tools.addObject();
-        bTool.put("name", "showBase");
-        bTool.put("description", "Выгружает все записи указанной области (или ALL). Требует секретный ключ доступа.");
-        ObjectNode bSchema = bTool.putObject("inputSchema");
-        bSchema.put("type", "object");
-        ObjectNode bProps = bSchema.putObject("properties");
-        ObjectNode bArea = bProps.putObject("area");
-        bArea.put("type", "string");
-        bArea.put("description", "Имя области: USERS, MODULES, WEBINARS, RULES, ACCIDENTS, ALL");
-        ObjectNode bKey = bProps.putObject("key");
-        bKey.put("type", "string");
-        bKey.put("description", "Секретный ключ доступа");
-        bSchema.putArray("required").add("area");
-        bSchema.putArray("required").add("key");
-
-        // showLog
-        ObjectNode lTool = tools.addObject();
-        lTool.put("name", "showLog");
-        lTool.put("description", "Возвращает JSON-массив записей журнала обращений за период. Требует секретный ключ доступа.");
-        ObjectNode lSchema = lTool.putObject("inputSchema");
-        lSchema.put("type", "object");
-        ObjectNode lProps = lSchema.putObject("properties");
-        ObjectNode lFrom = lProps.putObject("date_time_from");
-        lFrom.put("type", "string");
-        lFrom.put("description", "Начало периода: \"yyyy-MM-dd HH:mm\"");
-        ObjectNode lTo = lProps.putObject("date_time_to");
-        lTo.put("type", "string");
-        lTo.put("description", "Конец периода: \"yyyy-MM-dd HH:mm\"");
-        ObjectNode lKey = lProps.putObject("key");
-        lKey.put("type", "string");
-        lKey.put("description", "Секретный ключ доступа");
-        lSchema.putArray("required").add("date_time_from");
-        lSchema.putArray("required").add("date_time_to");
-        lSchema.putArray("required").add("key");
 
         return result;
     }

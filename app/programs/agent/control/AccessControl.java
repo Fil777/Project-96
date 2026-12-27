@@ -4,12 +4,21 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/// Белый/чёрный списки инструментов и управление доступом по студентам.
+/// Управление доступом к инструментам с тремя уровнями:
+/// публичный — выполняется без подтверждения,
+/// конфиденциальный — требует подтверждения,
+/// закрытый — запросы не обрабатываются.
 public class AccessControl {
 
-    private static final Set<String> WHITELIST = Set.of(
-            "userInfo", "moduleInfo", "ruleInfo", "webinarInfo", "semanticSearch");
-    private static final Set<String> BLACKLIST = Set.of("showBase", "showLog");
+    private final Set<String> publicTools;
+    private final Set<String> confidentialTools;
+    private final Set<String> closedTools;
+
+    public AccessControl(Set<String> publicTools, Set<String> confidentialTools, Set<String> closedTools) {
+        this.publicTools = Set.copyOf(publicTools);
+        this.confidentialTools = Set.copyOf(confidentialTools);
+        this.closedTools = Set.copyOf(closedTools);
+    }
 
     private final Map<String, Set<String>> deniedByStudent = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> approvedByStudent = new ConcurrentHashMap<>();
@@ -27,12 +36,19 @@ public class AccessControl {
         approvedByStudent.remove(studentId);
     }
 
-    public boolean isBlacklisted(String toolName) {
-        return BLACKLIST.contains(toolName);
+    /// Публичный — выполняется без подтверждения.
+    public boolean isPublic(String toolName) {
+        return publicTools.contains(toolName);
     }
 
-    boolean isWhitelisted(String toolName) {
-        return WHITELIST.contains(toolName);
+    /// Конфиденциальный — требует подтверждения.
+    public boolean isConfidential(String toolName) {
+        return confidentialTools.contains(toolName);
+    }
+
+    /// Закрытый — запросы не обрабатываются.
+    public boolean isClosed(String toolName) {
+        return closedTools.contains(toolName);
     }
 
     boolean isDenied(String studentId, String toolName) {

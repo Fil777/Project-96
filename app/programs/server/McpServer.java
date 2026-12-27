@@ -9,6 +9,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -17,6 +18,7 @@ import shared.AppConfig;
 import shared.DataPath;
 import shared.RagEngine;
 import server.data.SchoolDataStore;
+import server.tool.ToolConfig;
 import server.tool.ToolRegistry;
 
 /// Точка входа MCP-сервера инструментов школы (Pr961).
@@ -26,17 +28,17 @@ public class McpServer {
     public void main() throws Exception {
         AppConfig config = AppConfig.DEFAULT;
 
-        List<String> areas = List.of("USERS", "MODULES", "WEBINARS", "RULES", "ACCIDENTS");
-        Map<String, String> areaLabels = Map.of(
-                "USERS", "пользователей", "MODULES", "модулей",
-                "WEBINARS", "вебинаров", "RULES", "правил", "ACCIDENTS", "инцидентов");
+        // Загружаем конфигурацию инструментов из JSON
+        ToolConfig toolConfig = ToolConfig.load(DataPath.dataFile(McpServer.class, "pr961-server-areas.json"));
+        List<String> areas = toolConfig.dataAreas();
+        Map<String, String> areaLabels = toolConfig.areaLabels();
 
         SchoolDataStore dataStore = new SchoolDataStore(areas, areaLabels);
         dataStore.loadData(DataPath.dataFile(McpServer.class, "pr961-server-data.json"));
 
         CallLog callLog = new CallLog();
         RagEngine ragEngine = RagEngine.init(config, engine -> {});
-        ToolRegistry toolRegistry = new ToolRegistry(dataStore, ragEngine, config, callLog);
+        ToolRegistry toolRegistry = new ToolRegistry(dataStore, ragEngine, config, callLog, toolConfig);
         McpRouter router = new McpRouter(toolRegistry, callLog, config);
 
         var server = HttpServer.create(new InetSocketAddress(config.mcpPort()), 0);
